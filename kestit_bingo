@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<title>Bingo</title>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  background: #f2f2f2;
+}
+
+#main {
+  flex: 1;
+  display: flex;
+  gap: 1vw;
+  padding: 1vh 1vw;
+  box-sizing: border-box;
+}
+
+/* LEFT */
+#lastNumberPanel {
+  width: 22%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#circleWrapper {
+  width: 100%;
+  max-width: 90%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#logo {
+  width: 65%;
+  margin-bottom: 1.2vh;
+}
+
+#circle {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  background: #333;
+  border: 0.6vh solid #FF008C;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+#circle.animate {
+  animation: pulse 0.6s ease;
+  box-shadow: 0 0 2vh rgba(255,0,140,0.8);
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+#letter {
+  font-size: 9vh;
+  font-weight: 800;
+}
+
+#number {
+  font-size: 7vh;
+  font-weight: 700;
+}
+
+#leftControls {
+  margin-top: 1.4vh;
+  display: flex;
+  gap: 1vw;
+}
+
+.cute-btn {
+  border: none;
+  padding: 0.6em 1.4em;
+  font-size: 1.6vh;
+  border-radius: 999px;
+  background: linear-gradient(135deg,#ffb3c7,#ffa1d2);
+  color: #5a0036;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* BOARD */
+#board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: 100%;
+  border-left: 0.4vh solid #ccc;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-right: 0.4vh solid #ccc;
+}
+
+.column-header {
+  width: 90%;
+  background: #FFA8B6;
+  color: white;
+  text-align: center;
+  font-weight: bold;
+  border-radius: 0.4vh;
+  padding: 0.3em 0;
+  margin-bottom: 0.6vh;
+  font-size: 2.6vh;
+}
+
+.number-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6vh 0.6vw;
+  justify-items: center;
+  width: 100%;
+}
+
+.number {
+  border-radius: 50%;
+  background: white;
+  border: 0.35vh solid #FF008C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.number.drawn {
+  background: #FFA8B6;
+}
+
+.number.lonely {
+  grid-column: 1 / span 2;
+}
+</style>
+</head>
+
+<body>
+
+<div id="main">
+  <div id="lastNumberPanel">
+    <div id="circleWrapper">
+      <img id="logo" src="kestit_vaaleanpunainen.png">
+      <div id="circle">
+        <div id="letter">–</div>
+        <div id="number">–</div>
+      </div>
+      <div id="leftControls">
+        <button class="cute-btn" onclick="toggleFullscreen()">Large Screen</button>
+        <button class="cute-btn" onclick="resetBoard()">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="board"></div>
+</div>
+
+<script>
+const board = document.getElementById("board");
+const circle = document.getElementById("circle");
+const letterDisplay = document.getElementById("letter");
+const numberDisplay = document.getElementById("number");
+
+const headers = ["B","I","N","G","O"];
+const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+const ROWS = 8;
+
+headers.forEach((h,i)=>{
+  const col = document.createElement("div");
+  col.className = "column";
+
+  const header = document.createElement("div");
+  header.className = "column-header";
+  header.textContent = h;
+  col.appendChild(header);
+
+  const grid = document.createElement("div");
+  grid.className = "number-grid";
+
+  for(let n=ranges[i][0]; n<=ranges[i][1]; n++){
+    const cell = document.createElement("div");
+    cell.className = "number";
+    cell.textContent = n;
+    if(n===ranges[i][1]) cell.classList.add("lonely");
+
+    cell.onclick = ()=>{
+      cell.classList.toggle("drawn");
+      updateLast(n);
+    };
+
+    grid.appendChild(cell);
+  }
+
+  col.appendChild(grid);
+  board.appendChild(col);
+});
+
+/* 🔒 ABSOLUUTTINEN TURVASKAALAUS */
+function scaleBoard() {
+  const header = document.querySelector(".column-header");
+  const grid = document.querySelector(".number-grid");
+  if (!header || !grid) return;
+
+  const gap = parseFloat(getComputedStyle(grid).rowGap);
+  const boardHeight = board.clientHeight;
+
+  const usable =
+    (boardHeight - header.offsetHeight - gap * (ROWS - 1)) * 0.9;
+
+  const size = Math.floor(usable / ROWS);
+
+  document.querySelectorAll(".number").forEach(n=>{
+    n.style.width = size + "px";
+    n.style.height = size + "px";
+    n.style.fontSize = Math.floor(size * 0.45) + "px";
+  });
+}
+
+function updateLast(num){
+  letterDisplay.textContent =
+    num<=15?"B":num<=30?"I":num<=45?"N":num<=60?"G":"O";
+  numberDisplay.textContent = num;
+
+  circle.classList.remove("animate");
+  void circle.offsetWidth;
+  circle.classList.add("animate");
+}
+
+function resetBoard(){
+  document.querySelectorAll(".number").forEach(n=>n.classList.remove("drawn"));
+  letterDisplay.textContent="–";
+  numberDisplay.textContent="–";
+}
+
+function toggleFullscreen(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+
+window.addEventListener("load", scaleBoard);
+window.addEventListener("resize", scaleBoard);
+</script>
+
+</body>
+</html>
