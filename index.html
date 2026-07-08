@@ -164,8 +164,7 @@ body {
 
 /* THEME PICKER */
 #themeBtn {
-  grid-column: 1;
-  justify-self: start;
+  flex-shrink: 0;
   border: none;
   width: 5.4vh;
   height: 5.4vh;
@@ -366,17 +365,25 @@ body {
 /* ROUND BANNER */
 #roundBanner {
   flex-shrink: 0;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
   gap: 1vw;
   background: linear-gradient(135deg, var(--accent-light), color-mix(in srgb, var(--accent-light) 65%, var(--accent-bold) 35%));
-  padding: 1vh 1.4vw;
+  padding: 1vh 1vw;
   box-sizing: border-box;
 }
 
+.round-banner-buttons {
+  width: 22%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8vw;
+}
+
 .round-banner-inner {
-  grid-column: 2;
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -417,8 +424,7 @@ body {
 
 /* BINGO CELEBRATION */
 #bingoBtn {
-  grid-column: 3;
-  justify-self: end;
+  flex-shrink: 0;
   font-size: 2.2vh;
   padding: 1.2vh 1.6vw;
   box-shadow: 0 0.3vh 0.8vh rgba(0,0,0,0.2);
@@ -483,16 +489,18 @@ body {
 <body>
 
 <div id="roundBanner">
-  <button id="themeBtn" title="Vaihda teema" onclick="openThemeModal()">🎨</button>
+  <div class="round-banner-buttons">
+    <button id="themeBtn" title="Vaihda teema" onclick="openThemeModal()">🎨</button>
+    <button id="bingoBtn" class="cute-btn" onclick="celebrateBingo()">🎉 BINGO!</button>
+  </div>
   <div class="round-banner-inner">
     <button class="round-step" onclick="changeRoundsNeeded(-1)">−</button>
     <div class="round-banner-text">
-      <div id="roundLineFi" class="round-line fi">Tarvitaan 1 pystyrivi</div>
-      <div id="roundLineEn" class="round-line en">Need 1 vertical row</div>
+      <div id="roundLineFi" class="round-line fi">Tarvitaan 1 vaakarivi</div>
+      <div id="roundLineEn" class="round-line en">Need 1 horizontal row</div>
     </div>
     <button class="round-step" onclick="changeRoundsNeeded(1)">+</button>
   </div>
-  <button id="bingoBtn" class="cute-btn" onclick="celebrateBingo()">🎉 BINGO!</button>
 </div>
 
 <div id="main">
@@ -821,9 +829,9 @@ let roundsNeeded = 1;
 
 function renderRoundBanner(){
   document.getElementById("roundLineFi").textContent =
-    `Tarvitaan ${roundsNeeded} pystyrivi${roundsNeeded === 1 ? "" : "ä"}`;
+    `Tarvitaan ${roundsNeeded} vaakarivi${roundsNeeded === 1 ? "" : "ä"}`;
   document.getElementById("roundLineEn").textContent =
-    `Need ${roundsNeeded} vertical row${roundsNeeded === 1 ? "" : "s"}`;
+    `Need ${roundsNeeded} horizontal row${roundsNeeded === 1 ? "" : "s"}`;
 }
 
 function changeRoundsNeeded(delta){
