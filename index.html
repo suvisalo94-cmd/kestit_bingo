@@ -2,6 +2,7 @@
 <html lang="fi">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bingo</title>
 
 <style>
@@ -195,6 +196,9 @@ body {
   padding: 2.2vh 2vw;
   width: 520px;
   max-width: 90vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  box-sizing: border-box;
   box-shadow: 0 1vh 3vh rgba(0,0,0,0.3);
 }
 
@@ -483,6 +487,82 @@ body {
   0% { transform: translateY(0) rotate(0deg); opacity: 1; }
   100% { transform: translateY(120vh) rotate(720deg); opacity: 0.85; }
 }
+
+/* MOBILE / PORTRAIT */
+@media (max-width: 820px) {
+  body {
+    overflow-y: auto;
+  }
+
+  #main {
+    flex-direction: column;
+    min-height: auto;
+  }
+
+  #lastNumberPanel {
+    width: 100%;
+    flex: 0 0 auto;
+    padding: 1.2vh 0;
+  }
+
+  #circleWrapper {
+    max-width: 62vw;
+    margin: 0 auto;
+  }
+
+  #logo {
+    width: 42%;
+  }
+
+  #letter {
+    font-size: 6vh;
+  }
+
+  #number {
+    font-size: 4.5vh;
+  }
+
+  #leftControls {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #board {
+    flex: 1 1 auto;
+    width: 100%;
+    border-left: none;
+  }
+
+  #roundBanner {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 0.8vh;
+  }
+
+  .round-banner-buttons {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .round-banner-inner {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .round-banner-text {
+    min-width: 0;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .bingo-text {
+    font-size: 10vh;
+    max-width: 92vw;
+    text-align: center;
+  }
+}
 </style>
 </head>
 
@@ -609,13 +689,21 @@ function scaleBoard() {
   const grid = document.querySelector(".number-grid");
   if (!header || !grid) return;
 
-  const gap = parseFloat(getComputedStyle(grid).rowGap);
+  const rowGap = parseFloat(getComputedStyle(grid).rowGap);
+  const colGap = parseFloat(getComputedStyle(grid).columnGap);
   const boardHeight = board.clientHeight;
 
-  const usable =
-    (boardHeight - header.offsetHeight - gap * (ROWS - 1)) * 0.9;
+  const usableHeight =
+    (boardHeight - header.offsetHeight - rowGap * (ROWS - 1)) * 0.9;
+  const sizeFromHeight = usableHeight / ROWS;
 
-  const size = Math.floor(usable / ROWS);
+  // On narrow/portrait screens width is the binding constraint, not height -
+  // without this a 5-column board forced 10 circles across a phone-width
+  // screen would overflow horizontally.
+  const usableWidth = (grid.clientWidth - colGap) * 0.96;
+  const sizeFromWidth = usableWidth / 2;
+
+  const size = Math.floor(Math.min(sizeFromHeight, sizeFromWidth));
 
   document.querySelectorAll(".number").forEach(n=>{
     n.style.width = size + "px";
