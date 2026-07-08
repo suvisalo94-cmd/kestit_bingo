@@ -5,6 +5,12 @@
 <title>Bingo</title>
 
 <style>
+:root {
+  --accent-bold: #FF008C;
+  --accent-light: #FFA8B6;
+  --accent-text: #5a0036;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -52,7 +58,7 @@ body {
   aspect-ratio: 1 / 1;
   border-radius: 50%;
   background: #333;
-  border: 0.6vh solid #FF008C;
+  border: 0.6vh solid var(--accent-bold);
   color: white;
   display: flex;
   flex-direction: column;
@@ -62,7 +68,7 @@ body {
 
 #circle.animate {
   animation: pulse 0.6s ease;
-  box-shadow: 0 0 2vh rgba(255,0,140,0.8);
+  box-shadow: 0 0 2vh color-mix(in srgb, var(--accent-bold) 80%, transparent);
 }
 
 @keyframes pulse {
@@ -92,8 +98,8 @@ body {
   padding: 0.6em 1.4em;
   font-size: 1.6vh;
   border-radius: 999px;
-  background: linear-gradient(135deg,#ffb3c7,#ffa1d2);
-  color: #5a0036;
+  background: linear-gradient(135deg, var(--accent-light), color-mix(in srgb, var(--accent-light) 65%, var(--accent-bold) 35%));
+  color: var(--accent-text);
   font-weight: 600;
   cursor: pointer;
 }
@@ -116,7 +122,7 @@ body {
 
 .column-header {
   width: 90%;
-  background: #FFA8B6;
+  background: var(--accent-light);
   color: white;
   text-align: center;
   font-weight: bold;
@@ -137,7 +143,7 @@ body {
 .number {
   border-radius: 50%;
   background: white;
-  border: 0.35vh solid #FF008C;
+  border: 0.35vh solid var(--accent-bold);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -145,11 +151,106 @@ body {
 }
 
 .number.drawn {
-  background: #FFA8B6;
+  background: var(--accent-light);
 }
 
 .number.lonely {
   grid-column: 1 / span 2;
+}
+
+/* THEME PICKER */
+#themeBtn {
+  position: fixed;
+  top: 1.4vh;
+  right: 1.2vw;
+  z-index: 900;
+  border: none;
+  width: 4.4vh;
+  height: 4.4vh;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-light), color-mix(in srgb, var(--accent-light) 65%, var(--accent-bold) 35%));
+  font-size: 2.2vh;
+  cursor: pointer;
+  box-shadow: 0 0.3vh 0.8vh rgba(0,0,0,0.2);
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay.hidden {
+  display: none;
+}
+
+.theme-modal {
+  background: white;
+  border-radius: 1.4vh;
+  padding: 2.2vh 2vw;
+  width: 520px;
+  max-width: 90vw;
+  box-shadow: 0 1vh 3vh rgba(0,0,0,0.3);
+}
+
+.theme-modal h2 {
+  margin: 0 0 1.6vh;
+  font-size: 2.4vh;
+  color: #333;
+  text-align: center;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2vh;
+}
+
+.theme-option {
+  border: 0.3vh solid transparent;
+  border-radius: 1vh;
+  padding: 1vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  background: #fafafa;
+  transition: transform 0.15s ease;
+}
+
+.theme-option:hover {
+  transform: scale(1.04);
+}
+
+.theme-option.selected {
+  border-color: #333;
+}
+
+.theme-swatch {
+  width: 100%;
+  height: 5vh;
+  border-radius: 0.6vh;
+  margin-bottom: 0.8vh;
+}
+
+.theme-option img {
+  width: 55%;
+  margin-bottom: 0.6vh;
+}
+
+.theme-option span {
+  font-size: 1.6vh;
+  font-weight: 600;
+  color: #444;
+}
+
+.modal-close-btn {
+  margin-top: 1.8vh;
+  width: 100%;
 }
 </style>
 </head>
@@ -172,6 +273,16 @@ body {
   </div>
 
   <div id="board"></div>
+</div>
+
+<button id="themeBtn" title="Vaihda teema" onclick="openThemeModal()">🎨</button>
+
+<div id="themeModal" class="modal-overlay hidden">
+  <div class="theme-modal">
+    <h2>Valitse teema</h2>
+    <div id="themeGrid" class="theme-grid"></div>
+    <button class="cute-btn modal-close-btn" onclick="closeThemeModal()">Sulje</button>
+  </div>
 </div>
 
 <script>
@@ -258,6 +369,69 @@ function toggleFullscreen(){
 
 window.addEventListener("load", scaleBoard);
 window.addEventListener("resize", scaleBoard);
+
+/* THEMES */
+const THEMES = {
+  pinkki:   { name: "Pinkki",   bold: "#FF008C", light: "#FFA8B6", text: "#5a0036", logo: "kestit_vaaleanpunainen.png" },
+  viini:    { name: "Viini",    bold: "#A6075C", light: "#F5A9C4", text: "#4a0027", logo: "kestit_viini.png" },
+  aurinko:  { name: "Aurinko",  bold: "#9B4F96", light: "#FF9F5A", text: "#4a1f48", logo: "kestit_aurinko.png" },
+  sitruuna: { name: "Sitruuna", bold: "#9B4F96", light: "#FFD400", text: "#4a1f48", logo: "kestit_sitruuna.png" },
+  meri:     { name: "Meri",     bold: "#0047AB", light: "#5BC8FA", text: "#00264d", logo: "kestit_meri.png" },
+};
+const THEME_STORAGE_KEY = "kestitBingoTheme";
+const themeModal = document.getElementById("themeModal");
+const themeGrid = document.getElementById("themeGrid");
+const logoImg = document.getElementById("logo");
+
+function applyTheme(key){
+  const t = THEMES[key];
+  if(!t) return;
+  document.documentElement.style.setProperty("--accent-bold", t.bold);
+  document.documentElement.style.setProperty("--accent-light", t.light);
+  document.documentElement.style.setProperty("--accent-text", t.text);
+  logoImg.src = t.logo;
+  localStorage.setItem(THEME_STORAGE_KEY, key);
+  document.querySelectorAll(".theme-option").forEach(el=>{
+    el.classList.toggle("selected", el.dataset.key === key);
+  });
+}
+
+function renderThemeGrid(){
+  themeGrid.innerHTML = "";
+  Object.entries(THEMES).forEach(([key, t])=>{
+    const opt = document.createElement("div");
+    opt.className = "theme-option";
+    opt.dataset.key = key;
+
+    const swatch = document.createElement("div");
+    swatch.className = "theme-swatch";
+    swatch.style.background = `linear-gradient(135deg, ${t.light}, ${t.bold})`;
+    opt.appendChild(swatch);
+
+    const img = document.createElement("img");
+    img.src = t.logo;
+    opt.appendChild(img);
+
+    const label = document.createElement("span");
+    label.textContent = t.name;
+    opt.appendChild(label);
+
+    opt.onclick = ()=> applyTheme(key);
+
+    themeGrid.appendChild(opt);
+  });
+}
+
+function openThemeModal(){
+  themeModal.classList.remove("hidden");
+}
+
+function closeThemeModal(){
+  themeModal.classList.add("hidden");
+}
+
+renderThemeGrid();
+applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "pinkki");
 </script>
 
 </body>
