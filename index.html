@@ -21,6 +21,7 @@ html, body {
 
 body {
   display: flex;
+  flex-direction: column;
   background: #f2f2f2;
 }
 
@@ -30,6 +31,7 @@ body {
   gap: 1vw;
   padding: 1vh 1vw;
   box-sizing: border-box;
+  min-height: 0;
 }
 
 /* LEFT */
@@ -360,10 +362,133 @@ body {
   gap: 0.4vw;
   cursor: pointer;
 }
+
+/* ROUND BANNER */
+#roundBanner {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent-light), color-mix(in srgb, var(--accent-light) 65%, var(--accent-bold) 35%));
+  padding: 1vh 9vh;
+  box-sizing: border-box;
+}
+
+.round-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2vw;
+}
+
+.round-step {
+  border: none;
+  width: 3.4vh;
+  height: 3.4vh;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.85);
+  color: var(--accent-text);
+  font-size: 2vh;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 0.2vh 0.5vh rgba(0,0,0,0.15);
+}
+
+.round-banner-text {
+  text-align: center;
+  color: white;
+  text-shadow: 0 0.1vh 0.3vh rgba(0,0,0,0.2);
+  min-width: 22vw;
+}
+
+.round-line {
+  font-size: 1.9vh;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.round-line.en {
+  font-weight: 500;
+  opacity: 0.92;
+}
+
+/* BINGO CELEBRATION */
+#bingoBtn {
+  position: fixed;
+  top: 1.4vh;
+  right: 1.2vw;
+  z-index: 900;
+  font-size: 2.2vh;
+  padding: 1.2vh 1.6vw;
+  box-shadow: 0 0.3vh 0.8vh rgba(0,0,0,0.2);
+}
+
+.bingo-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  cursor: pointer;
+}
+
+.bingo-overlay.hidden {
+  display: none;
+}
+
+.bingo-text {
+  font-size: 15vh;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: linear-gradient(135deg, var(--accent-light), var(--accent-bold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 6vh rgba(255,255,255,0.4);
+  animation: bingoPop 0.6s cubic-bezier(.34,1.56,.64,1);
+}
+
+@keyframes bingoPop {
+  0% { transform: scale(0.2) rotate(-8deg); opacity: 0; }
+  60% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.confetti-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2100;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -5vh;
+  animation-name: confettiFall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(120vh) rotate(720deg); opacity: 0.85; }
+}
 </style>
 </head>
 
 <body>
+
+<div id="roundBanner">
+  <div class="round-banner-inner">
+    <button class="round-step" onclick="changeRoundsNeeded(-1)">−</button>
+    <div class="round-banner-text">
+      <div id="roundLineFi" class="round-line fi">Tarvitaan 1 pystyrivi</div>
+      <div id="roundLineEn" class="round-line en">Need 1 vertical row</div>
+    </div>
+    <button class="round-step" onclick="changeRoundsNeeded(1)">+</button>
+  </div>
+</div>
 
 <div id="main">
   <div id="lastNumberPanel">
@@ -379,7 +504,7 @@ body {
         <button id="autoDrawBtn" class="cute-btn hidden" onclick="drawRandom()">🎲 Arvo numero</button>
       </div>
       <div id="historyStrip" class="history-strip hidden">
-        <div class="history-title">Viimeksi arvotut</div>
+        <div class="history-title">Viimeksi arvotut · Last called</div>
         <div id="historyChips" class="history-chips"></div>
       </div>
     </div>
@@ -389,6 +514,11 @@ body {
 </div>
 
 <button id="themeBtn" title="Vaihda teema" onclick="openThemeModal()">🎨</button>
+<button id="bingoBtn" class="cute-btn" onclick="celebrateBingo()">🎉 BINGO!</button>
+
+<div id="bingoOverlay" class="bingo-overlay hidden" onclick="hideBingoOverlay()">
+  <div class="bingo-text">BINGO!</div>
+</div>
 
 <div id="themeModal" class="modal-overlay hidden">
   <div class="theme-modal">
@@ -448,8 +578,12 @@ headers.forEach((h,i)=>{
     if(n===ranges[i][1]) cell.classList.add("lonely");
 
     cell.onclick = ()=>{
-      cell.classList.toggle("drawn");
-      updateLast(n);
+      const isDrawn = cell.classList.toggle("drawn");
+      if(isDrawn){
+        updateLast(n);
+      } else {
+        removeFromHistory(n);
+      }
     };
 
     grid.appendChild(cell);
@@ -626,14 +760,42 @@ function renderHistory(){
     .join("");
 }
 
+function removeFromHistory(num){
+  const idx = callHistory.findIndex(c => c.num === num);
+  if(idx !== -1) callHistory.splice(idx, 1);
+  renderHistory();
+
+  if(Number(numberDisplay.textContent) === num){
+    if(callHistory.length > 0){
+      letterDisplay.textContent = callHistory[0].letter;
+      numberDisplay.textContent = callHistory[0].num;
+    } else {
+      letterDisplay.textContent = "–";
+      numberDisplay.textContent = "–";
+    }
+  }
+}
+
 function speak(letter, num){
   if(!settings.voice || !("speechSynthesis" in window)) return;
   const isFi = settings.voiceLang === "fi";
   const letterWord = isFi ? FI_LETTER_WORDS[letter] : letter;
-  const utter = new SpeechSynthesisUtterance(`${letterWord}, ${num}`);
-  utter.lang = isFi ? "fi-FI" : "en-US";
+  const lang = isFi ? "fi-FI" : "en-US";
+
   speechSynthesis.cancel();
-  speechSynthesis.speak(utter);
+
+  // Two separate utterances: some voices swallow a short word when it's
+  // combined with punctuation into one utterance, so queue them apart.
+  const letterUtter = new SpeechSynthesisUtterance(letterWord);
+  letterUtter.lang = lang;
+  letterUtter.rate = 0.9;
+
+  const numUtter = new SpeechSynthesisUtterance(String(num));
+  numUtter.lang = lang;
+  numUtter.rate = 0.9;
+
+  speechSynthesis.speak(letterUtter);
+  speechSynthesis.speak(numUtter);
 }
 
 function drawRandom(){
@@ -648,6 +810,67 @@ function drawRandom(){
 }
 
 loadSettings();
+
+/* ROUND BANNER (admin-controlled, persisted) */
+const ROUNDS_KEY = "kestitBingoRoundsNeeded";
+const ROUNDS_MIN = 1;
+const ROUNDS_MAX = 5;
+let roundsNeeded = 1;
+
+function renderRoundBanner(){
+  document.getElementById("roundLineFi").textContent =
+    `Tarvitaan ${roundsNeeded} pystyrivi${roundsNeeded === 1 ? "" : "ä"}`;
+  document.getElementById("roundLineEn").textContent =
+    `Need ${roundsNeeded} vertical row${roundsNeeded === 1 ? "" : "s"}`;
+}
+
+function changeRoundsNeeded(delta){
+  roundsNeeded = Math.min(ROUNDS_MAX, Math.max(ROUNDS_MIN, roundsNeeded + delta));
+  localStorage.setItem(ROUNDS_KEY, roundsNeeded);
+  renderRoundBanner();
+}
+
+function loadRoundsNeeded(){
+  const saved = parseInt(localStorage.getItem(ROUNDS_KEY), 10);
+  if(!isNaN(saved)) roundsNeeded = Math.min(ROUNDS_MAX, Math.max(ROUNDS_MIN, saved));
+  renderRoundBanner();
+}
+
+loadRoundsNeeded();
+
+/* BINGO CELEBRATION */
+const CONFETTI_COLORS = ["#FF008C", "#FFD400", "#5BC8FA", "#9B4F96", "#FF9F5A", "#ffffff", "#A6075C"];
+let bingoTimeout = null;
+
+function spawnConfetti(count = 130){
+  const container = document.createElement("div");
+  container.className = "confetti-container";
+  for(let i = 0; i < count; i++){
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.left = (Math.random() * 100) + "vw";
+    piece.style.background = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+    piece.style.width = (0.6 + Math.random() * 0.8) + "vh";
+    piece.style.height = (1.2 + Math.random() * 1.2) + "vh";
+    piece.style.animationDuration = (2.5 + Math.random() * 2.5) + "s";
+    piece.style.animationDelay = (Math.random() * 0.6) + "s";
+    container.appendChild(piece);
+  }
+  document.body.appendChild(container);
+  setTimeout(()=> container.remove(), 5200);
+}
+
+function celebrateBingo(){
+  document.getElementById("bingoOverlay").classList.remove("hidden");
+  spawnConfetti();
+  clearTimeout(bingoTimeout);
+  bingoTimeout = setTimeout(hideBingoOverlay, 4500);
+}
+
+function hideBingoOverlay(){
+  document.getElementById("bingoOverlay").classList.add("hidden");
+  clearTimeout(bingoTimeout);
+}
 </script>
 
 </body>
