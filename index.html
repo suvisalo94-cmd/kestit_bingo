@@ -255,27 +255,58 @@ body {
 
 /* OPTIONAL FEATURES */
 .history-strip {
-  display: flex;
-  gap: 0.5vw;
-  margin-top: 1.2vh;
-  flex-wrap: wrap;
-  justify-content: center;
-  max-width: 100%;
+  margin-top: 1.4vh;
+  background: rgba(255,255,255,0.6);
+  border-radius: 1.2vh;
+  padding: 1vh 0.8vw;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .history-strip.hidden {
   display: none;
 }
 
-.history-chip {
-  background: var(--accent-light);
-  color: white;
+.history-title {
+  font-size: 1.3vh;
   font-weight: 700;
-  font-size: 1.6vh;
-  padding: 0.4vh 0.9vh;
-  border-radius: 999px;
-  min-width: 2.6vh;
+  color: #777;
   text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.8vh;
+}
+
+.history-chips {
+  display: flex;
+  gap: 0.6vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.history-chip {
+  width: 5.4vh;
+  height: 5.4vh;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-light), color-mix(in srgb, var(--accent-light) 60%, var(--accent-bold) 40%));
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0.3vh 0.6vh rgba(0,0,0,0.18);
+  line-height: 1.1;
+}
+
+.history-chip .chip-letter {
+  font-size: 1.3vh;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.history-chip .chip-num {
+  font-size: 2vh;
+  font-weight: 800;
 }
 
 #autoDrawBtn.hidden {
@@ -310,6 +341,25 @@ body {
   height: 2vh;
   cursor: pointer;
 }
+
+.settings-suboption {
+  display: flex;
+  gap: 1.4vw;
+  margin: 0.2vh 0 0.6vh 2.8vh;
+  font-size: 1.4vh;
+  color: #666;
+}
+
+.settings-suboption.hidden {
+  display: none;
+}
+
+.settings-suboption label {
+  display: flex;
+  align-items: center;
+  gap: 0.4vw;
+  cursor: pointer;
+}
 </style>
 </head>
 
@@ -324,11 +374,14 @@ body {
         <div id="number">–</div>
       </div>
       <div id="leftControls">
-        <button class="cute-btn" onclick="toggleFullscreen()">Large Screen</button>
+        <button class="cute-btn" onclick="toggleFullscreen()">Koko näyttö</button>
         <button class="cute-btn" onclick="resetBoard()">Reset</button>
         <button id="autoDrawBtn" class="cute-btn hidden" onclick="drawRandom()">🎲 Arvo numero</button>
       </div>
-      <div id="historyStrip" class="history-strip hidden"></div>
+      <div id="historyStrip" class="history-strip hidden">
+        <div class="history-title">Viimeksi arvotut</div>
+        <div id="historyChips" class="history-chips"></div>
+      </div>
     </div>
   </div>
 
@@ -356,6 +409,10 @@ body {
         <input type="checkbox" id="toggleVoice">
         🔊 Ääneen luku
       </label>
+      <div id="voiceLangOption" class="settings-suboption hidden">
+        <label><input type="radio" name="voiceLang" id="voiceLangFi" value="fi"> Suomi</label>
+        <label><input type="radio" name="voiceLang" id="voiceLangEn" value="en"> English</label>
+      </div>
     </div>
 
     <button class="cute-btn modal-close-btn" onclick="closeThemeModal()">Sulje</button>
@@ -424,17 +481,17 @@ function scaleBoard() {
 }
 
 function updateLast(num){
-  letterDisplay.textContent =
-    num<=15?"B":num<=30?"I":num<=45?"N":num<=60?"G":"O";
+  const letter = num<=15?"B":num<=30?"I":num<=45?"N":num<=60?"G":"O";
+  letterDisplay.textContent = letter;
   numberDisplay.textContent = num;
 
   circle.classList.remove("animate");
   void circle.offsetWidth;
   circle.classList.add("animate");
 
-  callHistory.unshift(num);
+  callHistory.unshift({ letter, num });
   renderHistory();
-  speak(num);
+  speak(letter, num);
 }
 
 function resetBoard(){
@@ -522,18 +579,24 @@ applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "pinkki");
 
 /* OPTIONAL FEATURES (off by default, toggled from the theme popup) */
 const SETTINGS_KEY = "kestitBingoSettings";
+const FI_LETTER_WORDS = { B: "bee", I: "ii", N: "än", G: "gee", O: "oo" };
 let callHistory = [];
-let settings = { autoDraw: false, history: false, voice: false };
+let settings = { autoDraw: false, history: false, voice: false, voiceLang: "fi" };
 
 const autoDrawBtn = document.getElementById("autoDrawBtn");
 const historyStrip = document.getElementById("historyStrip");
+const historyChips = document.getElementById("historyChips");
 const toggleAutoDraw = document.getElementById("toggleAutoDraw");
 const toggleHistory = document.getElementById("toggleHistory");
 const toggleVoice = document.getElementById("toggleVoice");
+const voiceLangOption = document.getElementById("voiceLangOption");
+const voiceLangFi = document.getElementById("voiceLangFi");
+const voiceLangEn = document.getElementById("voiceLangEn");
 
 function applySettings(){
   autoDrawBtn.classList.toggle("hidden", !settings.autoDraw);
   historyStrip.classList.toggle("hidden", !settings.history);
+  voiceLangOption.classList.toggle("hidden", !settings.voice);
 }
 
 function saveSettings(){
@@ -546,23 +609,29 @@ function loadSettings(){
   toggleAutoDraw.checked = settings.autoDraw;
   toggleHistory.checked = settings.history;
   toggleVoice.checked = settings.voice;
+  voiceLangFi.checked = settings.voiceLang === "fi";
+  voiceLangEn.checked = settings.voiceLang === "en";
   applySettings();
 }
 
 toggleAutoDraw.onchange = ()=>{ settings.autoDraw = toggleAutoDraw.checked; saveSettings(); applySettings(); };
 toggleHistory.onchange = ()=>{ settings.history = toggleHistory.checked; saveSettings(); applySettings(); renderHistory(); };
-toggleVoice.onchange = ()=>{ settings.voice = toggleVoice.checked; saveSettings(); };
+toggleVoice.onchange = ()=>{ settings.voice = toggleVoice.checked; saveSettings(); applySettings(); };
+voiceLangFi.onchange = ()=>{ settings.voiceLang = "fi"; saveSettings(); };
+voiceLangEn.onchange = ()=>{ settings.voiceLang = "en"; saveSettings(); };
 
 function renderHistory(){
-  historyStrip.innerHTML = callHistory.slice(0, 10)
-    .map(n=>`<span class="history-chip">${n}</span>`).join("");
+  historyChips.innerHTML = callHistory.slice(0, 5)
+    .map(({letter, num})=>`<div class="history-chip"><span class="chip-letter">${letter}</span><span class="chip-num">${num}</span></div>`)
+    .join("");
 }
 
-function speak(num){
+function speak(letter, num){
   if(!settings.voice || !("speechSynthesis" in window)) return;
-  const letter = num<=15?"B":num<=30?"I":num<=45?"N":num<=60?"G":"O";
-  const utter = new SpeechSynthesisUtterance(`${letter}, ${num}`);
-  utter.lang = "fi-FI";
+  const isFi = settings.voiceLang === "fi";
+  const letterWord = isFi ? FI_LETTER_WORDS[letter] : letter;
+  const utter = new SpeechSynthesisUtterance(`${letterWord}, ${num}`);
+  utter.lang = isFi ? "fi-FI" : "en-US";
   speechSynthesis.cancel();
   speechSynthesis.speak(utter);
 }
