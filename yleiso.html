@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestit Bingo – yleisö</title>
+<style>
+/* Players' screen. Everything shown here is sent by the admin page (omat-varit.js). */
+:root {
+  --accent-bold: #FF008C;
+  --accent-light: #FFA8B6;
+  --accent-text: #5a0036;
+  --u: min(1vh, .5625vw); /* 1% of a 16:9 screen's height, whatever the window shape */
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  display: flex;
+  flex-direction: column;
+  font-family: "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--kv-bg, #f2f2f2);
+}
+body.full { cursor: none; }
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(12 * var(--u));
+}
+#logo { width: calc(58 * var(--u)); }
+
+#numbers {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+}
+.ball {
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.02;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#latest {
+  width: calc(50 * var(--u));
+  height: calc(50 * var(--u));
+  background: var(--kv-circle, #333);
+  border: calc(1 * var(--u)) solid var(--accent-bold);
+  color: var(--kv-head, #fff);
+}
+#latest .l { font-size: calc(13 * var(--u)); }
+#latest .n { font-size: calc(26 * var(--u)); }
+#latest.pop { animation: pop .6s ease; }
+@keyframes pop { 40% { transform: scale(1.07); } }
+
+#earlier { display: flex; gap: calc(2 * var(--u)); }
+#earlier .ball {
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+  background: #fff;
+  border: calc(.6 * var(--u)) solid var(--accent-bold);
+  color: #111;
+}
+#earlier .l { font-size: calc(4 * var(--u)); }
+#earlier .n { font-size: calc(8.4 * var(--u)); }
+#earlier .empty { opacity: .25; }
+
+#rule {
+  padding: calc(2.4 * var(--u)) 2vw;
+  text-align: center;
+  color: var(--accent-text);
+  background: linear-gradient(135deg, var(--accent-light), color-mix(in srgb, var(--accent-light) 65%, var(--accent-bold) 35%));
+}
+#fi { font-size: calc(7.6 * var(--u)); font-weight: 800; line-height: 1.15; }
+#en { font-size: calc(4.8 * var(--u)); font-weight: 600; line-height: 1.25; }
+
+#bingo {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .6);
+}
+#bingo b {
+  font-size: calc(38 * var(--u));
+  font-weight: 900;
+  letter-spacing: .04em;
+  color: var(--accent-light);
+  animation: big .6s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes big { from { transform: scale(.2) rotate(-8deg); opacity: 0; } }
+#bingo i { position: absolute; top: -6vh; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(115vh) rotate(720deg); } }
+
+#fullBtn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font: 600 15px/1 inherit;
+  font-family: inherit;
+  color: #fff;
+  background: #333;
+  cursor: pointer;
+}
+body.full #fullBtn, [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #latest.pop, #bingo b { animation: none; }
+  #bingo i { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <img id="logo" src="kestit_vaaleanpunainen.png" alt="Kestit">
+  <div id="numbers">
+    <div id="latest" class="ball"><span class="l"></span><span class="n">–</span></div>
+    <div id="earlier"></div>
+  </div>
+</main>
+<div id="rule"><div id="fi">BINGO</div><div id="en"></div></div>
+<div id="bingo" hidden><b>BINGO!</b></div>
+<button id="fullBtn" type="button">Koko näyttö</button>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var root = document.documentElement;
+  var lastKey = null;
+
+  function ball(el, item) {
+    el.querySelector('.l').textContent = item ? item[0] : '';
+    el.querySelector('.n').textContent = item ? item[1] : '–';
+  }
+
+  for (var i = 0; i < 4; i++) {
+    var b = $('latest').cloneNode(true);
+    b.removeAttribute('id');
+    b.className = 'ball empty';
+    $('earlier').appendChild(b);
+  }
+
+  function confetti(on) {
+    $('bingo').querySelectorAll('i').forEach(function (e) { e.remove(); });
+    if (!on) return;
+    var cols = ['#A6075C', '#9B4F96', '#5BC8FA', '#FFFFFF', '#FFD400', '#FF008C', '#FF9F5A'];
+    for (var i = 0; i < 130; i++) {
+      var p = document.createElement('i');
+      var s = 1 + Math.random() * 1.6;
+      p.style.cssText = 'left:' + Math.random() * 100 + 'vw;width:' + s + 'vh;height:' + s * 1.4 +
+        'vh;background:' + cols[i % cols.length] + ';animation-duration:' + (2.4 + Math.random() * 2.4) +
+        's;animation-delay:' + Math.random() * 1.2 + 's';
+      $('bingo').appendChild(p);
+    }
+  }
+
+  function show(s) {
+    Object.keys(s.vars).forEach(function (k) {
+      if (s.vars[k]) root.style.setProperty(k, s.vars[k]); else root.style.removeProperty(k);
+    });
+    if ($('logo').src !== s.logo) $('logo').src = s.logo;
+    $('fi').textContent = s.fi;
+    $('en').textContent = s.en;
+
+    ball($('latest'), s.last[0]);
+    Array.prototype.forEach.call($('earlier').children, function (el, i) {
+      ball(el, s.last[i + 1]);
+      el.classList.toggle('empty', !s.last[i + 1]);
+    });
+    var key = s.last[0] ? s.last[0].join('') : '';
+    if (lastKey !== null && key && key !== lastKey) {
+      $('latest').classList.remove('pop');
+      void $('latest').offsetWidth; // restarts the animation
+      $('latest').classList.add('pop');
+    }
+    lastKey = key;
+
+    if ($('bingo').hidden === s.bingo) {
+      $('bingo').hidden = !s.bingo;
+      confetti(s.bingo);
+    }
+  }
+
+  var ch = new BroadcastChannel('kestitBingo');
+  ch.onmessage = function (e) { if (e.data && e.data.type === 'state') show(e.data); };
+  ch.postMessage({ type: 'hello' }); // ask the admin page for the current state
+
+  function full() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else root.requestFullscreen().catch(function () {});
+  }
+  $('fullBtn').addEventListener('click', full);
+  document.addEventListener('dblclick', function (e) { if (e.target !== $('fullBtn')) full(); });
+  document.addEventListener('fullscreenchange', function () {
+    document.body.classList.toggle('full', !!document.fullscreenElement);
+  });
+})();
+</script>
+</body>
+</html>
