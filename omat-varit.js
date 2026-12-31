@@ -5,6 +5,8 @@
  *
  * - "Käytä nyt" käyttää värejä vain siihen asti, kun sivu ladataan uudelleen.
  * - "Tallenna teemaksi" lisää teeman valikkoon ja muistaa sen tässä selaimessa.
+ * - "Jaa kaikille" lataa teemat.json-tiedoston. Kun sen lisää projektiin index.html:n
+ *   viereen, kaikki näkevät siinä olevat teemat.
  * - "Kopioi linkki" tekee linkin, jolla saman teeman saa toiselle koneelle.
  */
 (function () {
@@ -66,7 +68,17 @@
 
   var raw = read(STORE);
   var themes = (Array.isArray(raw) ? raw : []).map(clean).filter(Boolean);
+  var shared = []; // themes from teemat.json, the same for every visitor
   var current = null; // the custom theme on screen, or null for a built-in one
+
+  function sameName(a, b) { return a.name.toLowerCase() === b.name.toLowerCase(); }
+
+  // Shared themes first; this browser's own version wins if the name is the same
+  function all() {
+    return shared.filter(function (s) {
+      return !themes.some(function (t) { return sameName(s, t); });
+    }).concat(themes);
+  }
 
   /* ---------- logo ---------- */
 
@@ -161,6 +173,7 @@
     '<div class="kv-btns">' +
       '<button type="button" class="cute-btn" id="kvUse">Käytä nyt</button>' +
       '<button type="button" class="cute-btn" id="kvSave">Tallenna teemaksi</button>' +
+      '<button type="button" class="cute-btn" id="kvShare">Jaa kaikille</button>' +
       '<button type="button" class="cute-btn" id="kvLink">Kopioi linkki</button>' +
     '</div><p id="kvMsg" role="status"></p>';
   savedGrid.after(box);
@@ -206,18 +219,19 @@
   }
 
   function mark() {
+    var list = all();
     if (current) {
       grid.querySelectorAll('.selected').forEach(function (e) { e.classList.remove('selected'); });
     }
     Array.prototype.forEach.call(savedGrid.children, function (e, i) {
-      e.classList.toggle('selected', !!current && themes[i] === current);
+      e.classList.toggle('selected', !!current && list[i] === current);
     });
   }
 
   function renderSaved() {
     savedGrid.textContent = '';
-    savedGrid.classList.toggle('kv-hide', !themes.length);
-    themes.forEach(function (t) {
+    savedGrid.classList.toggle('kv-hide', !all().length);
+    all().forEach(function (t) {
       var card = document.createElement('div');
       card.className = 'theme-option';
       var sw = document.createElement('div');
@@ -248,7 +262,8 @@
         renderSaved();
         msg('Teema poistettu.');
       });
-      card.append(sw, img, name, del);
+      card.append(sw, img, name);
+      if (themes.indexOf(t) >= 0) card.appendChild(del); // shared ones are removed from teemat.json
       card.addEventListener('click', function () {
         show(t);
         fill(t);
@@ -275,13 +290,25 @@
       $('kvName').focus();
       return;
     }
-    var i = themes.findIndex(function (o) { return o.name.toLowerCase() === t.name.toLowerCase(); });
+    var i = themes.findIndex(function (o) { return sameName(o, t); });
     if (i >= 0) themes[i] = t; else themes.push(t);
     var ok = write(STORE, themes) && write(ACTIVE, t.name);
     show(t);
     renderSaved();
     msg(!ok ? 'Selain esti tallennuksen. Teema on käytössä vain nyt.'
-      : i >= 0 ? 'Teema ”' + t.name + '” päivitetty.' : 'Teema ”' + t.name + '” tallennettu.');
+      : i >= 0 ? 'Teema ”' + t.name + '” päivitetty.' : 'Teema ”' + t.name + '” tallennettu tähän selaimeen. Muille se näkyy, kun painat Jaa kaikille.');
+  });
+
+  $('kvShare').addEventListener('click', function () {
+    var list = all();
+    if (!list.length) { msg('Tallenna ensin ainakin yksi teema.'); return; }
+    var text = '[\n' + list.map(function (t) { return '  ' + JSON.stringify(t); }).join(',\n') + '\n]\n';
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = 'teemat.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+    msg('teemat.json ladattu (' + list.length + ' teemaa). Lisää se projektiin, niin kaikki näkevät teemat.');
   });
 
   $('kvLink').addEventListener('click', function () {
@@ -312,8 +339,26 @@
   renderSaved();
 
   var activeName = read(ACTIVE);
-  var start = fromLink() || themes.find(function (t) { return t.name === activeName; });
+  var start = fromLink() || all().find(function (t) { return t.name === activeName; });
   if (start) { show(start); fill(start); }
+
+  fetch('teemat.json', { cache: 'no-cache' }).then(function (r) {
+    return r.ok ? r.json() : [];
+  }).then(function (list) {
+    shared = (Array.isArray(list) ? list : []).map(clean).filter(Boolean);
+    // Once a theme is shared unchanged, the local copy is no longer needed
+    var before = themes.length;
+    themes = themes.filter(function (t) {
+      var twin = shared.find(function (s) { return JSON.stringify(s) === JSON.stringify(t); });
+      if (twin && t === current) show(twin);
+      return !twin;
+    });
+    if (themes.length !== before) write(STORE, themes);
+    renderSaved();
+    var name = read(ACTIVE);
+    var t = !current && name && all().find(function (o) { return o.name === name; });
+    if (t) { show(t); fill(t); }
+  }).catch(function () { /* no shared themes yet */ });
 
   // The app redraws its own theme cards whenever the menu opens
   new MutationObserver(function () { if (current) mark(); }).observe(grid, { childList: true });
